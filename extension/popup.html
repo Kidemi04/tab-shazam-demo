@@ -1,0 +1,383 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<style>
+  :root {
+    --bg: #f9f8f4; --surface: #f1ede4; --surface-2: #e6e1d5; --text: #191816; --muted: #6e6a61;
+    --accent: #d97757; --danger: #c63f2f; --border: #e2ddd2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #191816; --surface: #23221f; --surface-2: #2d2b27; --text: #f4f1ea; --muted: #9e998e;
+      --border: #36332e; --danger: #f28b82;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { width: 360px; margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { padding: 14px 16px 16px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0; letter-spacing: .2px; }
+
+  button { font: inherit; border: 0; border-radius: 10px; padding: 10px 14px; cursor: pointer; color: var(--text); background: var(--surface-2); transition: background .16s, color .16s, transform .06s, filter .15s; }
+  button:hover:not(:disabled) { filter: brightness(1.04); }
+  button:active:not(:disabled) { transform: scale(.985); }
+
+  .icon-btn {
+    width: 28px; height: 28px; padding: 0; border-radius: 8px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: transparent; color: var(--muted);
+  }
+  .icon-btn:hover, .icon-btn.active { background: var(--surface-2); color: var(--text); }
+  .icon-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease; }
+  .icon-btn.active svg { transform: rotate(45deg); color: #d97757; }
+
+  /* View switching inside the same popup window */
+  #view-settings { display: none; }
+  body.in-settings #view-main { display: none; }
+  body.in-settings #view-settings { display: block; }
+
+  .setting-list { border-top: 1px solid var(--border); }
+  .setting-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 2px;
+    border-bottom: 1px solid var(--border);
+  }
+  .setting-label { font-size: 13.5px; font-weight: 500; color: var(--text); }
+  .setting-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .switch { position: relative; display: inline-block; width: 38px; height: 22px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; cursor: pointer;
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 999px; transition: .18s;
+  }
+  .slider::before {
+    content: ""; position: absolute; height: 16px; width: 16px; left: 2px; bottom: 2px;
+    background: var(--muted); border-radius: 50%; transition: .18s;
+  }
+  .switch input:checked + .slider { background: #d97757; border-color: #d97757; }
+  .switch input:checked + .slider::before { transform: translateX(16px); background: #faf7f2; }
+
+  /* ==============================================================
+     Unified Dynamic Island Container (Button + Song Result Card)
+     ============================================================== */
+  .island {
+    position: relative;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    transition:
+      background 700ms ease,
+      border-color 700ms ease,
+      box-shadow 900ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .island.has-song {
+    box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.14);
+  }
+
+  /* Subtle 18% opacity blurred artwork projection around the album art */
+  .artwork-backdrop {
+    position: absolute;
+    width: 190px;
+    height: 190px;
+    left: -35px;
+    top: -10px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0;
+    pointer-events: none;
+    filter: blur(44px) saturate(0.95);
+    transform: scale(0.7);
+    transition:
+      opacity 1500ms ease 350ms,
+      transform 1800ms cubic-bezier(0.16, 1, 0.3, 1) 350ms,
+      background 1200ms ease;
+  }
+  .island.has-song .artwork-backdrop {
+    opacity: 0.18;
+    transform: scale(1);
+  }
+  @media (prefers-color-scheme: dark) {
+    .island.has-song .artwork-backdrop { opacity: 0.22; }
+  }
+
+  /* Top control bar of the island */
+  #live {
+    position: relative; z-index: 2;
+    width: 100%;
+    height: 44px;
+    border-radius: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-weight: 600;
+    font-size: 14px;
+    background: #d97757;
+    color: #faf7f2;
+    border-bottom: 1px solid transparent;
+    transition:
+      height 650ms cubic-bezier(0.16, 1, 0.3, 1),
+      background 220ms ease,
+      color 220ms ease,
+      border-bottom-color 600ms ease;
+  }
+  #live.listening {
+    background: color-mix(in srgb, #d97757 12%, var(--surface));
+    color: var(--text);
+  }
+  .island.has-song #live {
+    height: 38px;
+    font-size: 12.5px;
+    border-bottom-color: var(--border);
+  }
+  .island.has-song #live.listening {
+    background: transparent;
+    color: var(--muted);
+  }
+  #live .hover-label { display: none; }
+  #live.listening:hover {
+    background: color-mix(in srgb, var(--danger) 13%, var(--surface));
+    color: var(--danger);
+  }
+  #live.listening:hover .default-label { display: none; }
+  #live.listening:hover .hover-label { display: inline; }
+  #live.listening:hover #viz i { background: var(--danger); }
+
+  #viz { display: none; align-items: center; justify-content: center; gap: 3px; height: 18px; flex: none; }
+  #live.listening #viz { display: inline-flex; }
+  #viz i {
+    width: 3px;
+    height: 100%;
+    border-radius: 2px;
+    background: #d97757;
+    transform-origin: center;
+    transform: scaleY(0.14);
+    transition: transform 55ms ease-out, background .15s, opacity .15s;
+  }
+  #viz.silent i { opacity: 0.4; }
+
+  /* Subtle inline hint when no song is caught yet */
+  #hint-bar {
+    position: relative; z-index: 2;
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 400ms cubic-bezier(0.16, 1, 0.3, 1), opacity 350ms ease;
+  }
+  #hint-bar.show {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  #hint-inner {
+    overflow: hidden;
+  }
+  #hint-text {
+    padding: 7px 12px;
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    border-top: 1px solid var(--border);
+  }
+
+  /* Expandable Song Body inside the Island */
+  .island-body {
+    position: relative; z-index: 2;
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 900ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .island.has-song .island-body {
+    grid-template-rows: 1fr;
+  }
+  .island-inner {
+    overflow: hidden;
+  }
+  .song-stage {
+    padding: 14px;
+  }
+  .unfold-row {
+    display: flex;
+    align-items: center;
+    position: relative;
+    min-height: 84px;
+  }
+
+  .cover-art {
+    width: 84px; height: 84px; border-radius: 10px; flex: none;
+    object-fit: cover; background: var(--surface-2);
+    position: relative; z-index: 3;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.16);
+  }
+  .info-col {
+    margin-left: 14px;
+    flex: 1; min-width: 0;
+    position: relative; z-index: 1;
+    cursor: pointer;
+    border-radius: 6px;
+  }
+  .info-col:hover .song-title {
+    color: #d97757;
+  }
+  .song-title {
+    font-size: 17px; font-weight: 700; line-height: 1.25; word-break: break-word;
+    transition: color .15s ease;
+  }
+  .song-artist {
+    font-size: 13px; color: var(--muted); margin-top: 3px;
+  }
+  .copy-badge {
+    display: inline-block; font-size: 10.5px; font-weight: 600; color: #d97757;
+    margin-left: 6px; opacity: 0; transition: opacity .18s ease;
+  }
+  .copy-badge.on { opacity: 1; }
+  .song-remix {
+    display: inline-block; margin-top: 6px; font-size: 11px; padding: 2px 8px;
+    border-radius: 999px; background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--muted);
+  }
+  .song-actions {
+    display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 12px;
+  }
+
+  /* Apple Sequential Reveal Animation (only when .animate-reveal is active on a fresh match) */
+  .island.animate-reveal .cover-art {
+    animation: center-bloom-then-dock 1600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  @keyframes center-bloom-then-dock {
+    0% {
+      transform: translateX(106px) scale(0.35);
+      opacity: 0;
+      filter: blur(12px);
+      border-radius: 42px;
+    }
+    36% {
+      transform: translateX(106px) scale(1.06);
+      opacity: 1;
+      filter: blur(0px);
+      border-radius: 14px;
+    }
+    46% {
+      transform: translateX(106px) scale(1.04);
+      opacity: 1;
+    }
+    100% {
+      transform: translateX(0px) scale(1);
+      opacity: 1;
+      filter: blur(0px);
+      border-radius: 10px;
+    }
+  }
+
+  .island.animate-reveal .song-title {
+    opacity: 0; transform: translateX(-16px); filter: blur(8px);
+    animation: text-unroll 720ms cubic-bezier(0.16, 1, 0.3, 1) 1050ms forwards;
+  }
+  .island.animate-reveal .song-artist,
+  .island.animate-reveal .song-remix {
+    opacity: 0; transform: translateX(-16px); filter: blur(8px);
+    animation: text-unroll 720ms cubic-bezier(0.16, 1, 0.3, 1) 1180ms forwards;
+  }
+  @keyframes text-unroll {
+    to { opacity: 1; transform: translateX(0); filter: blur(0); }
+  }
+
+  .island.animate-reveal .song-actions {
+    opacity: 0; transform: translateY(10px); filter: blur(6px);
+    animation: actions-rise 720ms cubic-bezier(0.16, 1, 0.3, 1) 1320ms forwards;
+  }
+  @keyframes actions-rise {
+    to { opacity: 1; transform: translateY(0); filter: blur(0); }
+  }
+
+  .yt { background: #d97757; color: #faf7f2; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; border-radius: 8px; padding: 9px 12px; font-size: 13px; }
+  .yt:hover { filter: brightness(1.06); }
+  .yt svg { width: 17px; height: 17px; fill: currentColor; }
+  .ghost { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); border-radius: 8px; padding: 9px 12px; font-size: 13px; font-weight: 500; }
+  .ghost:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
+
+  #error { display: none; margin-top: 10px; padding: 8px 10px; border-radius: 8px; font-size: 12px; color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--surface)); text-align: center; }
+  #error.on { display: block; }
+
+  .hist-head { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 8px; }
+  .hist-head h2 { font-size: 12px; margin: 0; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
+  .link { background: none; padding: 0; color: var(--muted); font-size: 12px; text-decoration: underline; border-radius: 0; }
+  .link.confirm { color: var(--danger); font-weight: 600; text-decoration: none; }
+  input[type=search] { width: 100%; font: inherit; font-size: 13px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; outline: none; }
+  input[type=search]:focus { border-color: var(--accent); }
+  #history { max-height: 240px; overflow-y: auto; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 8px; cursor: pointer; }
+  .item:hover { background: var(--surface); }
+  .item img { width: 40px; height: 40px; border-radius: 6px; background: var(--surface-2); object-fit: cover; flex: none; }
+  .item .info { flex: 1; min-width: 0; }
+  .item .t, .item .a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .t { font-weight: 600; font-size: 13px; } .item .a { color: var(--muted); font-size: 12px; }
+  .icon { width: 30px; height: 30px; padding: 0; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: transparent; color: var(--muted); text-decoration: none; }
+  .icon:hover { background: var(--surface-2); color: var(--text); }
+  .icon.yt-i { color: #d97757; }
+  .icon svg { width: 18px; height: 18px; fill: currentColor; }
+  .empty { color: var(--muted); padding: 8px 4px; font-size: 13px; }
+</style>
+<main>
+  <header>
+    <h1 id="title">Tab Shazam</h1>
+    <button id="gear" class="icon-btn" title="Settings">
+      <svg viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+    </button>
+  </header>
+
+  <section id="view-main">
+    <div id="island" class="island">
+      <div class="artwork-backdrop"></div>
+
+      <button id="live">
+        <span id="viz" class="silent"><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="default-label" id="btn-text">Start listening</span>
+        <span class="hover-label">Stop listening</span>
+      </button>
+
+      <div id="hint-bar"><div id="hint-inner"><div id="hint-text"></div></div></div>
+
+      <div class="island-body">
+        <div class="island-inner">
+          <div id="current"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="error"></div>
+    <div class="hist-head"><h2>History</h2><button id="clear" class="link">Clear all</button></div>
+    <input id="search" type="search" placeholder="Search history">
+    <div id="history"></div>
+  </section>
+
+  <section id="view-settings">
+    <div class="setting-list">
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Auto-listen on open</div>
+          <div class="setting-sub">Start identifying when popup opens</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="opt-auto" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Stop after first match</div>
+          <div class="setting-sub">Pause automatically once a song is found</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="opt-stop-match">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="popup.js"></script>

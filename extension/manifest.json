@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Tab Shazam",
+  "version": "1.0",
+  "description": "Identify the song playing in the current tab (uses a local shazamio host).",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwCug/gdZE96R9xSOFcI3L6PMxPE9XRj4RUfu9BzidKTeDpNWnsG2SRQr4u4k+hN1raQkZkzF8/0RQF/DH3rALXeiU3weUvJ2u9IX1sTzMOD39FnD/ycp8jAUJxyPmVf1oAZd/gIigyY+labxCrgBrGfoW1oe+TbzTryGXe6Eq4TPJMdHdWeSOcezdhXdfn0qjR7Cy7w8gwn5SgNO1b8qDx9spz56n6RZABm8MmzCAqmtn3ATl/UYmE8D844f6rx7xpri0gunToR39DIGlCp1hRZND3zLxlvN+dUTaOWHgKnUCXDzYg4n9NPfjIQjVKjNGRQcB8nREYWA1eGYB3AhuwIDAQAB",
+  "permissions": ["tabCapture", "offscreen", "nativeMessaging", "activeTab", "storage", "scripting"],
+  "host_permissions": ["https://*.mzstatic.com/*", "https://*.shazam.com/*"],
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_title": "Identify song",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon-16.png",
+      "32": "icon-32.png",
+      "48": "icon-48.png",
+      "128": "icon-128.png"
+    }
+  }
+}

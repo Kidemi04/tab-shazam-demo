@@ -1,0 +1,9 @@
+{
+  "name": "com.tabshazam.host",
+  "description": "Tab Shazam recognition host",
+  "path": "C:\\path\\to\\tab-shazam\\host.bat",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://iomaalmokfognibgagomcbigphedgdfn/"
+  ]
+}
